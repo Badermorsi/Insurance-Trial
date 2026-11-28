@@ -1488,6 +1488,26 @@
               box-shadow:0 0 0 3px rgba(36,137,154,.11);
           }
 
+          .formulary-suggestions{
+              display:flex;
+              flex-wrap:wrap;
+              align-items:center;
+              gap:5px;
+              color:#687982;
+              font-size:11px;
+          }
+          .formulary-suggestions[hidden]{display:none;}
+          .formulary-suggestions button{
+              border:1px solid #b9d4d9;
+              border-radius:14px;
+              padding:4px 9px;
+              background:#ffffff;
+              color:#12697a;
+              font:inherit;
+              cursor:pointer;
+          }
+          .formulary-suggestions button:hover{background:#eaf5f6;}
+
           .formulary-search-bar[hidden]{
               display:none;
           }
@@ -3378,6 +3398,9 @@
               overflow-wrap:anywhere;
           }
           .assistant-message-user .assistant-message-bubble{background:#eaf5f6;border-color:#d3e8eb;}
+          .assistant-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;}
+          .assistant-action{padding:7px 11px;border:1px solid #b8d5da;border-radius:999px;background:#fff;color:#145b69;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+          .assistant-action:hover{background:#eaf5f6;}
           .assistant-sources{margin-top:7px;display:flex;flex-direction:column;gap:4px;font-size:12px;}
           .assistant-sources a{color:#12697a;text-decoration:underline;overflow-wrap:anywhere;}
           .assistant-form{display:flex;align-items:flex-end;gap:9px;}
@@ -3614,10 +3637,12 @@
               <label class="formulary-search-field">
                   <span data-formulary-search-label="brand">Brand Name</span>
                   <input type="search" data-formulary-search="brand" placeholder="Search by brand name" autocomplete="off">
+                  <div class="formulary-suggestions" data-formulary-suggestions="brand" hidden></div>
               </label>
               <label class="formulary-search-field">
                   <span>Generic Name</span>
                   <input type="search" data-formulary-search="generic" placeholder="Search by generic name" autocomplete="off">
+                  <div class="formulary-suggestions" data-formulary-suggestions="generic" hidden></div>
               </label>
               <label class="formulary-search-field">
                   <span>Strength</span>
@@ -4140,6 +4165,7 @@
               formularySearchInputs.forEach(input => {
                   input.value = values[input.dataset.formularySearch] || "";
               });
+              document.querySelectorAll("[data-formulary-suggestions]").forEach(panel => panel.hidden = true);
           }
 
           document.addEventListener("focusin",event => {
@@ -4162,6 +4188,7 @@
                   formularySearchValues[currentTab.id][key] = input.value;
                   if(currentTab.rows){
                       renderTable(currentTab,++renderVersion);
+                      renderFormularySuggestions(input,currentTab,currentTab.rows);
                   }
               });
           });
@@ -11958,6 +11985,107 @@
                 .slice(0,20);
           }
 
+          function assistantFuzzyKey(value){
+              return normalizeAssistantText(value).replace(/[^a-z0-9]/g,"");
+          }
+
+          function assistantEditDistance(left,right){
+              const a = String(left || "");
+              const b = String(right || "");
+              const previous = Array.from({length:b.length+1},(_,index) => index);
+              for(let i=1;i<=a.length;i++){
+                  let diagonal = previous[0];
+                  previous[0] = i;
+                  for(let j=1;j<=b.length;j++){
+                      const above = previous[j];
+                      previous[j] = Math.min(
+                          previous[j]+1,
+                          previous[j-1]+1,
+                          diagonal+(a[i-1] === b[j-1] ? 0 : 1)
+                      );
+                      diagonal = above;
+                  }
+              }
+              return previous[b.length];
+          }
+
+          function assistantFuzzyMatches(tab,rows,query,fields=["brand","generic"],limit=5){
+              const queryKey = assistantFuzzyKey(query);
+              if(queryKey.length < 4) return [];
+              const maxDistance = queryKey.length <= 5 ? 1 : queryKey.length <= 10 ? 2 : 3;
+              const suggestions = [];
+              const seen = new Set();
+              rows.forEach((row,index) => {
+                  const values = assistantSearchableValues(row,tab,rows);
+                  for(const field of fields){
+                      const display = String(values[field] || "").trim();
+                      if(!display) continue;
+                      const words = normalizeAssistantText(display)
+                          .split(/[\s/,+-]+/)
+                          .map(assistantFuzzyKey)
+                          .filter(word => word.length >= 3);
+                      const full = assistantFuzzyKey(display);
+                      const distances = [full,...words].map(value => assistantEditDistance(queryKey,value));
+                      const distance = Math.min(...distances);
+                      if(distance > maxDistance || distance/queryKey.length > 0.32) continue;
+                      const dedupeKey = field + "|" + assistantFuzzyKey(display);
+                      if(seen.has(dedupeKey)) continue;
+                      seen.add(dedupeKey);
+                      suggestions.push({
+                          row,index,values,field,display,distance,
+                          score:distance + (field === "brand" ? 0 : 0.1)
+                      });
+                  }
+              });
+              return suggestions.sort((a,b) => a.score-b.score).slice(0,limit);
+          }
+
+          function renderFormularySuggestions(input,tab,rows){
+              const field = input.dataset.formularySearch;
+              const panel = document.querySelector("[data-formulary-suggestions=\"" + field + "\"]");
+              if(!panel) return;
+              panel.replaceChildren();
+              const query = String(input.value || "").trim();
+              if(!query || !["brand","generic"].includes(field)){
+                  panel.hidden = true;
+                  return;
+              }
+              const searchColumns = getFormularySearchColumns(tab,rows);
+              const column = searchColumns[field];
+              const columns = getColumns(tab,rows);
+              const exactOrPartial = rows.some(row =>
+                  getFormularyCellValue(row,column,columns)
+                      .toLocaleLowerCase()
+                      .includes(query.toLocaleLowerCase())
+              );
+              if(exactOrPartial){
+                  panel.hidden = true;
+                  return;
+              }
+              const suggestions = assistantFuzzyMatches(tab,rows,query,[field],5);
+              if(!suggestions.length){
+                  panel.hidden = true;
+                  return;
+              }
+              const label = document.createElement("span");
+              label.textContent = "Did you mean:";
+              panel.appendChild(label);
+              suggestions.forEach(suggestion => {
+                  const button = document.createElement("button");
+                  button.type = "button";
+                  button.textContent = suggestion.display;
+                  button.addEventListener("click",() => {
+                      input.value = suggestion.display;
+                      formularySearchValues[tab.id][field] = suggestion.display;
+                      panel.hidden = true;
+                      renderTable(tab,++renderVersion);
+                      input.focus();
+                  });
+                  panel.appendChild(button);
+              });
+              panel.hidden = false;
+          }
+
           function assistantGetCoverageValue(row,tab,rows){
               const columns = getColumns(tab,rows);
               let coverageColumn = null;
@@ -12108,44 +12236,129 @@
               return references.slice(0,12);
           }
 
-          async function assistantResolveDoseCandidate(question){
+          async function assistantFindApgDoseMatch(question){
               const parts = assistantDoseQueryParts(question);
-              if(!parts.medicinePhrase){ return {error:"Please enter a medicine name and strength, for example: Klacid 125/5."}; }
-              const ingredients = new Set();
-              for(const tabId of ["apg","haad"]){
-                  const form = await assistantLoadRows(tabId);
-                  if(!form) continue;
-                  const matches = assistantFindMedicineRows(form.tab,form.rows,parts.medicinePhrase);
-                  for(const match of matches.slice(0,8)){
-                      if(match.score >= 2 && match.values.generic){
-                          ingredients.add(assistantDoseIngredientKey(match.values.generic));
-                      }
-                  }
+              if(!parts.medicinePhrase) return {error:"Please enter a brand or generic medicine name."};
+              const apg = await assistantLoadRows("apg");
+              if(!apg) return {error:"The APG Formulary could not be loaded."};
+              const exactMatches = assistantFindMedicineRows(apg.tab,apg.rows,parts.medicinePhrase);
+              if(exactMatches.length){
+                  const topScore = exactMatches[0].score;
+                  return {apg,parts,matches:exactMatches.filter(match => match.score === topScore)};
               }
-              if(!ingredients.size){
-                  const knownBrandIngredients = {augmentin:"amoxicillin clavulanate",klacid:"clarithromycin"};
-                  ingredients.add(assistantDoseIngredientKey(knownBrandIngredients[parts.medicinePhrase] || parts.medicinePhrase));
+              const fuzzyMatches = assistantFuzzyMatches(apg.tab,apg.rows,parts.medicinePhrase,["brand","generic"],8);
+              if(fuzzyMatches.length){
+                  return {apg,parts,fuzzyMatch:fuzzyMatches[0]};
               }
+              return {error:"I couldn’t find that brand or generic name in APG. Check the spelling or try another name."};
+          }
+
+          function assistantDoseCandidatesForIngredient(ingredient){
+              const ingredientKey = assistantDoseIngredientKey(ingredient);
               const candidates = [];
               for(let row=2;row<=29;row++){
                   const name = String(doseCalculatorSource.cells["A"+row] || "").trim();
                   const formula = doseCalculatorSource.cells["C"+row];
                   if(!name || typeof formula !== "string" || !formula.startsWith("=")) continue;
-                  const rowStrength = assistantStrengthKey(name);
+                  const strength = assistantStrengthKey(name);
                   const nameWithoutStrength = name.replace(/\d+(?:\.\d+)?\s*(?:mg|mcg|g)?\s*\/\s*\d+(?:\.\d+)?\s*(?:ml)?/ig," ");
-                  const ingredient = assistantDoseIngredientKey(nameWithoutStrength);
-                  const ingredientMatches = Array.from(ingredients).some(value => value && ingredient === value);
-                  if(ingredientMatches && (!parts.strength || rowStrength === parts.strength)){
-                      candidates.push({row,name,formula,frequency:String(doseCalculatorSource.cells["D"+row] || "").trim(),strength:rowStrength});
-                  }
+                  if(assistantDoseIngredientKey(nameWithoutStrength) !== ingredientKey) continue;
+                  candidates.push({
+                      row,name,formula,strength,
+                      frequency:String(doseCalculatorSource.cells["D"+row] || "").trim()
+                  });
               }
-              if(candidates.length === 1) return {candidate:candidates[0],parts};
+              return candidates;
+          }
+
+          function assistantAskForDoseWeight(candidate){
+              assistantPendingDose = {stage:"weight",candidate};
+              return {
+                  handled:true,
+                  answer:"I found " + candidate.name + " in your Dose Calculator. What is the child’s weight in kilograms? You can type a number like 10."
+              };
+          }
+
+          function assistantAskForDoseStrength(candidates,brand,ingredient){
+              assistantPendingDose = {stage:"strength",candidates,brand,ingredient};
+              return {
+                  handled:true,
+                  answer:"APG active ingredient: " + ingredient + (brand ? " (" + brand + ")" : "") +
+                      ". I found more than one matching strength in Dose Calculator. Choose one:",
+                  actions:candidates.map((candidate,index) => ({
+                      label:candidate.name,
+                      value:"__strength:" + index
+                  }))
+              };
+          }
+
+          function assistantContinueFromApgMatch(match,parts,brandMatches=[]){
+              const ingredient = String(match.values.generic || "").trim();
+              if(!ingredient){
+                  assistantPendingDose = null;
+                  return {handled:true,answer:"I found " + (match.values.brand || match.values.generic) + " in APG, but its active ingredient is blank in the list."};
+              }
+              let candidates = assistantDoseCandidatesForIngredient(ingredient);
+              if(!candidates.length){
+                  const references = assistantFindDoseReferences(new Set([assistantDoseIngredientKey(ingredient)]),parts.medicinePhrase);
+                  assistantPendingDose = null;
+                  return references.length
+                      ? {handled:true,answer:"APG active ingredient: " + ingredient + ". Matching Dose Calculator entries (shown as written; no mL calculation is available for this ingredient):\n• " + references.join("\n• ")}
+                      : {handled:true,answer:"APG active ingredient: " + ingredient + ". I couldn’t find a matching formula or dose entry for it in your Dose Calculator, so I didn’t calculate a dose."};
+              }
+              if(parts.strength){
+                  const requested = candidates.filter(candidate => candidate.strength === parts.strength);
+                  if(requested.length) candidates = requested;
+              }else{
+                  const apgStrengths = Array.from(new Set(brandMatches
+                      .map(item => assistantStrengthKey(item.values.strength))
+                      .filter(Boolean)));
+                  const listed = candidates.filter(candidate => apgStrengths.includes(candidate.strength));
+                  if(listed.length) candidates = listed;
+              }
               if(candidates.length > 1){
-                  return {error:"I found more than one matching dose-calculator row: " + candidates.map(item => item.name).join("; ") + ". Please include the exact strength."};
+                  return assistantAskForDoseStrength(candidates,match.values.brand,ingredient);
               }
-              const references = assistantFindDoseReferences(ingredients,parts.medicinePhrase);
-              if(references.length) return {reference:references,parts};
-              return {error:"I couldn’t find an exact active-ingredient and strength match in the weight-based Dose Calculator. I didn’t calculate a dose."};
+              if(candidates.length === 1){
+                  if(parts.weight != null){
+                      return {handled:true,answer:assistantCalculateDose(candidates[0],parts.weight)};
+                  }
+                  return assistantAskForDoseWeight(candidates[0]);
+              }
+              const allCandidates = assistantDoseCandidatesForIngredient(ingredient);
+              if(allCandidates.length > 1){
+                  return assistantAskForDoseStrength(allCandidates,match.values.brand,ingredient);
+              }
+              assistantPendingDose = null;
+              return {handled:true,answer:"APG active ingredient: " + ingredient + ". The strength you entered does not match a Dose Calculator strength. I didn’t calculate a dose."};
+          }
+
+          function assistantChooseApgMatch(matches,parts){
+              const ingredientGroups = new Map();
+              for(const match of matches){
+                  const ingredient = String(match.values.generic || "").trim();
+                  const key = assistantDoseIngredientKey(ingredient);
+                  if(!key) continue;
+                  if(!ingredientGroups.has(key)) ingredientGroups.set(key,{ingredient,match,matches:[]});
+                  ingredientGroups.get(key).matches.push(match);
+              }
+              const groups = Array.from(ingredientGroups.values());
+              if(groups.length > 1){
+                  assistantPendingDose = {stage:"ingredient",groups,parts};
+                  return {
+                      handled:true,
+                      answer:"I found more than one APG active ingredient for that name. Choose the correct APG entry:",
+                      actions:groups.slice(0,8).map((group,index) => ({
+                          label:[group.match.values.brand,group.ingredient,group.match.values.strength].filter(Boolean).join(" — "),
+                          value:"__ingredient:" + index
+                      }))
+                  };
+              }
+              if(!groups.length){
+                  assistantPendingDose = null;
+                  return {handled:true,answer:"The APG match does not show an active ingredient, so I can’t look it up in Dose Calculator."};
+              }
+              return assistantContinueFromApgMatch(groups[0].match,parts,groups[0].matches);
           }
 
           function assistantEvaluateDoseCell(address,cache=new Map(),visiting=new Set()){
@@ -12183,38 +12396,65 @@
           }
 
           async function assistantDoseLookup(question){
-              const weight = String(question).match(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\b/i);
-              if(assistantPendingDose && weight && !assistantStrengthKey(question) && !assistantDoseQueryParts(question).medicinePhrase){
-                  return {handled:true,answer:assistantCalculateDose(assistantPendingDose,Number(weight[1]))};
-              }
-              const resolved = await assistantResolveDoseCandidate(question);
+              const resolved = await assistantFindApgDoseMatch(question);
               if(resolved.error){
                   assistantPendingDose = null;
                   return {handled:true,answer:resolved.error};
               }
-              if(resolved.reference){
-                  assistantPendingDose = null;
+              if(resolved.fuzzyMatch){
+                  assistantPendingDose = {stage:"confirmBrand",match:resolved.fuzzyMatch,parts:resolved.parts};
                   return {
                       handled:true,
-                      answer:"I found these matching entries in your Dose Calculator. They are shown as written in the sheet; no weight-to-mL calculation was made because there isn’t an exact matching formula row:\n• " +
-                          resolved.reference.join("\n• ")
+                      answer:"I couldn’t find an exact APG match. Did you mean “" + assistantFormatMedicineMatch(resolved.fuzzyMatch) + "”?",
+                      actions:[{label:"Yes",value:"__yes"},{label:"No",value:"__no"}]
                   };
               }
-              if(!resolved.parts.strength){
-                  assistantPendingDose = null;
-                  return {handled:true,answer:"I found " + resolved.candidate.name + ". Please confirm the exact strength shown on the bottle before I calculate."};
-              }
-              if(resolved.parts.weight == null){
-                  assistantPendingDose = resolved.candidate;
-                  return {handled:true,answer:"I found " + resolved.candidate.name + " in your Dose Calculator. What is the child’s weight in kilograms?"};
-              }
-              return {handled:true,answer:assistantCalculateDose(resolved.candidate,resolved.parts.weight)};
+              return assistantChooseApgMatch(resolved.matches,resolved.parts);
           }
 
           async function assistantTryLocalLookup(question){
-              const text = String(question || "");
-              if(assistantPendingDose && /^\s*\d+(?:\.\d+)?\s*(?:(?:kg|kgs|kilograms?))?\s*$/i.test(text)){
-                  return {handled:true,answer:assistantCalculateDose(assistantPendingDose,Number(text.match(/\d+(?:\.\d+)?/)[0]))};
+              const text = String(question || "").trim();
+              const plain = normalizeAssistantText(text);
+              if(assistantPendingDose?.stage === "confirmBrand"){
+                  const pending = assistantPendingDose;
+                  if(text === "__yes" || /^(yes|y)$/i.test(plain)){
+                      assistantPendingDose = null;
+                      return assistantContinueFromApgMatch(pending.match,pending.parts,[pending.match]);
+                  }
+                  if(text === "__no" || /^(no|n)$/i.test(plain)){
+                      assistantPendingDose = null;
+                      return {handled:true,answer:"Okay. Type the brand or active ingredient again with the spelling you want me to check."};
+                  }
+              }
+              if(assistantPendingDose?.stage === "ingredient"){
+                  const pending = assistantPendingDose;
+                  const index = Number((text.match(/^__ingredient:(\d+)$/)||[])[1] ?? text.match(/^\s*(\d+)\s*$/)?.[1]);
+                  if(Number.isInteger(index) && pending.groups[index]){
+                      assistantPendingDose = null;
+                      const group = pending.groups[index];
+                      return assistantContinueFromApgMatch(group.match,pending.parts,group.matches);
+                  }
+              }
+              if(assistantPendingDose?.stage === "strength"){
+                  const pending = assistantPendingDose;
+                  const index = Number((text.match(/^__strength:(\d+)$/)||[])[1] ?? text.match(/^\s*(\d+)\s*$/)?.[1]);
+                  let candidate = Number.isInteger(index) ? pending.candidates[index] : null;
+                  if(!candidate){
+                      const key = assistantStrengthKey(text);
+                      candidate = pending.candidates.find(item => key && item.strength === key);
+                  }
+                  if(candidate){
+                      if(assistantDoseQueryParts(text).weight != null){
+                          return {handled:true,answer:assistantCalculateDose(candidate,assistantDoseQueryParts(text).weight)};
+                      }
+                      return assistantAskForDoseWeight(candidate);
+                  }
+              }
+              if(assistantPendingDose?.stage === "weight"){
+                  const weightMatch = text.match(/^(?:\s*)(\d+(?:\.\d+)?)\s*(?:(?:kg|kgs|kilograms?))?\s*$/i);
+                  if(weightMatch){
+                      return {handled:true,answer:assistantCalculateDose(assistantPendingDose.candidate,Number(weightMatch[1]))};
+                  }
               }
               if(/\b(thiqa|covered|coverage)\b/i.test(text)) return assistantCoverageLookup(text);
               if(/\b(alternative|alternatives|substitute|instead of)\b/i.test(text)) return assistantAlternativeLookup(text);
@@ -12229,7 +12469,7 @@
                   !/\b(what|when|where|why|who|how|can|could|should|would|tell|explain|hello|hi|thanks|thank|weather|news)\b/i.test(shortMedicineQuery);
               if(looksLikeMedicineOnly){
                   const apg = await assistantLoadRows("apg");
-                  if(apg && assistantFindMedicineRows(apg.tab,apg.rows,shortMedicineQuery).length){
+                  if(apg && (assistantFindMedicineRows(apg.tab,apg.rows,shortMedicineQuery).length || assistantFuzzyMatches(apg.tab,apg.rows,shortMedicineQuery,["brand","generic"],1).length)){
                       return assistantDoseLookup(text);
                   }
               }
@@ -12257,6 +12497,23 @@
                   bubble.className = "assistant-message-bubble";
                   bubble.textContent = message.content;
                   item.append(label, bubble);
+                  if(message.role === "assistant" && Array.isArray(message.actions) && message.actions.length){
+                      const actions = document.createElement("div");
+                      actions.className = "assistant-actions";
+                      message.actions.forEach(action => {
+                          const button = document.createElement("button");
+                          button.type = "button";
+                          button.className = "assistant-action";
+                          button.textContent = action.label;
+                          button.addEventListener("click",() => {
+                              const form = document.getElementById("assistantForm");
+                              const input = document.getElementById("assistantInput");
+                              if(form && input){ input.value = action.value; form.requestSubmit(); }
+                          });
+                          actions.appendChild(button);
+                      });
+                      item.appendChild(actions);
+                  }
                   if(message.role === "assistant" && Array.isArray(message.sources) && message.sources.length){
                       const sources = document.createElement("div");
                       sources.className = "assistant-sources";
@@ -12284,8 +12541,8 @@
                       </header>
                       <div id="assistantMessages" class="assistant-messages" aria-live="polite"></div>
                       <form id="assistantForm" class="assistant-form">
-                          <textarea id="assistantInput" class="assistant-input" rows="2" maxlength="2000" placeholder="Ask anything..." aria-label="Your question"></textarea>
-                          <button id="assistantSend" class="assistant-send" type="submit">Ask AI</button>
+                          <textarea id="assistantInput" class="assistant-input" rows="2" maxlength="2000" placeholder="Enter a brand or generic name, for example Augmentin or Brufen" aria-label="Your question"></textarea>
+                          <button id="assistantSend" class="assistant-send" type="submit">Search</button>
                       </form>
                       <p class="assistant-disclaimer">AI can make mistakes. For medication, pregnancy, or breastfeeding questions, verify the answer with a pharmacist or clinician. Do not enter patient names or identifying details.</p>
                   </section>
@@ -12301,7 +12558,10 @@
                   const question = input.value.trim();
                   if(!question || assistantBusy){ return; }
 
-                  assistantHistory.push({ role:"user", content:question });
+                  const selectedAction = question.startsWith("__")
+                      ? assistantHistory.slice().reverse().find(message => message.role === "assistant" && Array.isArray(message.actions))?.actions.find(action => action.value === question)
+                      : null;
+                  assistantHistory.push({ role:"user", content:selectedAction ? selectedAction.label : question });
                   input.value = "";
                   assistantBusy = true;
                   send.disabled = true;
@@ -12314,7 +12574,8 @@
                           assistantHistory.push({
                               role:"assistant",
                               content:localResult.answer,
-                              sources:[]
+                              sources:[],
+                              actions:Array.isArray(localResult.actions) ? localResult.actions : []
                           });
                           return;
                       }
