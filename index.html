@@ -3980,13 +3980,7 @@
 
               remainingTabs.find(tab => tab.id === "refill"),
 
-              remainingTabs.find(tab => tab.id === "eligibility"),
-
-              {
-                  id:"assistant",
-                  name:"AI Assistant",
-                  files:[]
-              }
+              remainingTabs.find(tab => tab.id === "eligibility")
 
           ].filter(Boolean);
 
@@ -12010,9 +12004,26 @@
           }
 
           function assistantFuzzyMatches(tab,rows,query,fields=["brand","generic"],limit=5){
-              const queryKey = assistantFuzzyKey(query);
-              if(queryKey.length < 4) return [];
-              const maxDistance = queryKey.length <= 5 ? 1 : queryKey.length <= 10 ? 2 : 3;
+              const queryParts = String(query || "")
+                  .split("%")
+                  .flatMap(part => normalizeAssistantText(part).split(/[\s/,+-]+/))
+                  .map(assistantFuzzyKey)
+                  .filter(part => part.length >= 2);
+              if(!queryParts.length) return [];
+              const fragmentDistance = (fragment,target) => {
+                  if(!fragment || !target) return fragment ? fragment.length : 0;
+                  if(target.includes(fragment)) return 0;
+                  let best = assistantEditDistance(fragment,target);
+                  const windowPadding = Math.max(1,Math.ceil(fragment.length*0.4));
+                  const minLength = Math.max(1,fragment.length-windowPadding);
+                  const maxLength = Math.min(target.length,fragment.length+windowPadding);
+                  for(let size=minLength;size<=maxLength;size++){
+                      for(let start=0;start+size<=target.length;start++){
+                          best = Math.min(best,assistantEditDistance(fragment,target.slice(start,start+size)));
+                      }
+                  }
+                  return best;
+              };
               const suggestions = [];
               const seen = new Set();
               rows.forEach((row,index) => {
@@ -12025,15 +12036,17 @@
                           .map(assistantFuzzyKey)
                           .filter(word => word.length >= 3);
                       const full = assistantFuzzyKey(display);
-                      const distances = [full,...words].map(value => assistantEditDistance(queryKey,value));
-                      const distance = Math.min(...distances);
-                      if(distance > maxDistance || distance/queryKey.length > 0.32) continue;
+                      const targets = Array.from(new Set([full,...words].filter(Boolean)));
+                      const scoredParts = queryParts.map(part => {
+                          const best = Math.min(...targets.map(target => fragmentDistance(part,target)));
+                          return best/Math.max(2,part.length);
+                      });
+                      const score = scoredParts.reduce((sum,value) => sum+value,0)/scoredParts.length;
                       const dedupeKey = field + "|" + assistantFuzzyKey(display);
                       if(seen.has(dedupeKey)) continue;
                       seen.add(dedupeKey);
                       suggestions.push({
-                          row,index,values,field,display,distance,
-                          score:distance + (field === "brand" ? 0 : 0.1)
+                          row,index,values,field,display,score:score + (field === "brand" ? 0 : 0.015)
                       });
                   }
               });
@@ -12053,12 +12066,12 @@
               const searchColumns = getFormularySearchColumns(tab,rows);
               const column = searchColumns[field];
               const columns = getColumns(tab,rows);
-              const exactOrPartial = rows.some(row =>
-                  getFormularyCellValue(row,column,columns)
-                      .toLocaleLowerCase()
-                      .includes(query.toLocaleLowerCase())
-              );
-              if(exactOrPartial){
+              const queryTerms = query.split("%").map(term => term.trim().toLocaleLowerCase()).filter(Boolean);
+              const hasFieldResults = rows.some(row => {
+                  const value = getFormularyCellValue(row,column,columns).toLocaleLowerCase();
+                  return queryTerms.length > 0 && queryTerms.every(term => value.includes(term));
+              });
+              if(hasFieldResults){
                   panel.hidden = true;
                   return;
               }
@@ -12068,7 +12081,7 @@
                   return;
               }
               const label = document.createElement("span");
-              label.textContent = "Did you mean:";
+              label.textContent = "No exact match. Did you mean:";
               panel.appendChild(label);
               suggestions.forEach(suggestion => {
                   const button = document.createElement("button");
@@ -12078,7 +12091,7 @@
                       input.value = suggestion.display;
                       formularySearchValues[tab.id][field] = suggestion.display;
                       panel.hidden = true;
-                      renderTable(tab,++renderVersion);
+                      input.dispatchEvent(new Event("input",{bubbles:true}));
                       input.focus();
                   });
                   panel.appendChild(button);
@@ -12662,12 +12675,6 @@
 
             const version =
                 ++renderVersion;
-
-
-            if(id === "assistant"){
-                renderAssistant();
-                return;
-            }
 
 
             if(id === "dose"){
