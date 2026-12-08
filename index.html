@@ -3949,6 +3949,23 @@
               });
           });
 
+          // Apply a spelling suggestion only after the user clicks it.
+          document.querySelectorAll("[data-formulary-suggestions]").forEach(panel => {
+              panel.addEventListener("click",event => {
+                  const button = event.target.closest("button[data-suggestion]");
+                  if(!button || !currentTab || !currentTab.rows){ return; }
+                  const key = panel.dataset.formularySuggestions;
+                  const input = formularySearchInputs.find(item => item.dataset.formularySearch === key);
+                  if(!input){ return; }
+                  input.value = button.dataset.suggestion;
+                  formularySearchValues[currentTab.id][key] = input.value;
+                  panel.hidden = true;
+                  panel.replaceChildren();
+                  renderTable(currentTab,++renderVersion);
+                  input.focus();
+              });
+          });
+
           eyeSearchInput.addEventListener("input",() => {
               eyeSearchValue = eyeSearchInput.value;
               if(currentTab && currentTab.id === "eye" && currentTab.rows){
@@ -5454,6 +5471,144 @@
               }
 
               return applyMedicineAlternativeFilter(result);
+          }
+
+
+          /* =========================================================
+             FAST TYPO SUGGESTIONS (APG / HAAD ONLY)
+          ========================================================= */
+
+          const formularySuggestionCache = new WeakMap();
+
+          function normalizeSuggestionText(value){
+              return String(value || "")
+                  .toLowerCase()
+                  .normalize("NFD")
+                  .replace(/[\u0300-\u036f]/g,"")
+                  .replace(/[^a-z0-9]+/g,"");
+          }
+
+          // Bounded Levenshtein distance: stops early once the candidate
+          // cannot be within the small typo threshold.
+          function boundedEditDistance(a,b,limit){
+              if(a === b){ return 0; }
+              if(Math.abs(a.length-b.length) > limit){ return limit+1; }
+              if(a.length > b.length){ const swap=a; a=b; b=swap; }
+              let previous = new Array(a.length+1);
+              let current = new Array(a.length+1);
+              for(let j=0;j<=a.length;j++){ previous[j]=j; }
+              for(let i=1;i<=b.length;i++){
+                  current[0]=i;
+                  let rowMin=current[0];
+                  const start=Math.max(1,i-limit);
+                  const end=Math.min(a.length,i+limit);
+                  for(let j=1;j<start;j++){ current[j]=limit+1; }
+                  for(let j=start;j<=end;j++){
+                      const cost=a[j-1]===b[i-1] ? 0 : 1;
+                      current[j]=Math.min(
+                          previous[j]+1,
+                          current[j-1]+1,
+                          previous[j-1]+cost
+                      );
+                      if(current[j]<rowMin){ rowMin=current[j]; }
+                  }
+                  for(let j=end+1;j<=a.length;j++){ current[j]=limit+1; }
+                  if(rowMin>limit){ return limit+1; }
+                  const swap=previous; previous=current; current=swap;
+              }
+              return previous[a.length] <= limit ? previous[a.length] : limit+1;
+          }
+
+          function getFormularySuggestionCandidates(tab,rows,key){
+              let byKey = formularySuggestionCache.get(rows);
+              if(!byKey){
+                  byKey={};
+                  formularySuggestionCache.set(rows,byKey);
+              }
+              if(byKey[key]){ return byKey[key]; }
+
+              const columns=getColumns(tab,rows);
+              const searchColumns=getFormularySearchColumns(tab,rows);
+              const column=searchColumns[key];
+              if(!column){ byKey[key]=[]; return byKey[key]; }
+
+              const unique=new Map();
+              for(let i=0;i<rows.length;i++){
+                  const value=getFormularyCellValue(rows[i],column,columns).trim();
+                  const normalized=normalizeSuggestionText(value);
+                  if(value && normalized.length>=3 && !unique.has(normalized)){
+                      unique.set(normalized,value);
+                  }
+              }
+              byKey[key]=Array.from(unique,([normalized,value])=>({normalized,value}));
+              return byKey[key];
+          }
+
+          function renderFormularySuggestions(input,tab,rows){
+              const key=input.dataset.formularySearch;
+              const panel=document.querySelector(
+                  `[data-formulary-suggestions="${key}"]`
+              );
+              if(!panel){ return; }
+
+              const query=String(input.value || "").trim();
+              const normalizedQuery=normalizeSuggestionText(query);
+              const hide=()=>{ panel.hidden=true; panel.replaceChildren(); };
+
+              // Suggestions are limited to brand/generic spelling and only
+              // appear when the complete current search has zero results.
+              if(
+                  !query || normalizedQuery.length<4 ||
+                  (key!=="brand" && key!=="generic") ||
+                  !tab || (tab.id!=="apg" && tab.id!=="haad") ||
+                  getVisibleRows(rows).length!==0
+              ){
+                  hide();
+                  return;
+              }
+
+              const candidates=getFormularySuggestionCandidates(tab,rows,key);
+              const maxDistance=normalizedQuery.length<=6 ? 1 : 2;
+              const ranked=[];
+
+              for(const candidate of candidates){
+                  if(candidate.normalized===normalizedQuery){ continue; }
+                  let distance=boundedEditDistance(normalizedQuery,candidate.normalized,maxDistance);
+                  // Also compare individual words so a typo in one part of a
+                  // multi-word brand/generic name can still be recovered.
+                  if(distance>maxDistance){
+                      const words=candidate.value.split(/\s+/);
+                      for(const word of words){
+                          const normalizedWord=normalizeSuggestionText(word);
+                          if(normalizedWord.length>=4){
+                              const wordDistance=boundedEditDistance(normalizedQuery,normalizedWord,maxDistance);
+                              if(wordDistance<distance){ distance=wordDistance; }
+                              if(distance===0){ break; }
+                          }
+                      }
+                  }
+                  if(distance<=maxDistance){
+                      ranked.push({value:candidate.value,distance,lengthGap:Math.abs(candidate.normalized.length-normalizedQuery.length)});
+                  }
+              }
+
+              if(!ranked.length){ hide(); return; }
+              ranked.sort((a,b)=>a.distance-b.distance || a.lengthGap-b.lengthGap || a.value.localeCompare(b.value));
+              const suggestions=ranked.slice(0,5);
+              const fragment=document.createDocumentFragment();
+              const heading=document.createElement("span");
+              heading.textContent="Did you mean:";
+              fragment.appendChild(heading);
+
+              for(const suggestion of suggestions){
+                  const button=document.createElement("button");
+                  button.type="button";
+                  button.dataset.suggestion=suggestion.value;
+                  button.textContent=suggestion.value;
+                  fragment.appendChild(button);
+              }
+              panel.replaceChildren(fragment);
+              panel.hidden=false;
           }
 
 
