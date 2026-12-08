@@ -5553,12 +5553,15 @@
 
               const query=String(input.value || "").trim();
               const normalizedQuery=normalizeSuggestionText(query);
-              const hide=()=>{ panel.hidden=true; panel.replaceChildren(); };
+              const hide=()=>{
+                  panel.hidden=true;
+                  panel.replaceChildren();
+              };
 
-              // Suggestions are limited to brand/generic spelling and only
-              // appear when the complete current search has zero results.
+              // Start as soon as a short, meaningful query has zero results.
+              // Two characters is the minimum to avoid noisy one-letter guesses.
               if(
-                  !query || normalizedQuery.length<4 ||
+                  !query || normalizedQuery.length<2 ||
                   (key!=="brand" && key!=="generic") ||
                   !tab || (tab.id!=="apg" && tab.id!=="haad") ||
                   getVisibleRows(rows).length!==0
@@ -5568,39 +5571,61 @@
               }
 
               const candidates=getFormularySuggestionCandidates(tab,rows,key);
-              const maxDistance=normalizedQuery.length<=6 ? 1 : 2;
+              const queryLength=normalizedQuery.length;
+              const maxDistance=queryLength<=5 ? 1 : 2;
               const ranked=[];
 
+              // Compare against the beginning of the complete name and each
+              // word. This supports live partial typing (e.g. "bruf" -> Brufen)
+              // rather than waiting for the user to finish the medicine name.
               for(const candidate of candidates){
                   if(candidate.normalized===normalizedQuery){ continue; }
-                  let distance=boundedEditDistance(normalizedQuery,candidate.normalized,maxDistance);
-                  // Also compare individual words so a typo in one part of a
-                  // multi-word brand/generic name can still be recovered.
-                  if(distance>maxDistance){
-                      const words=candidate.value.split(/\s+/);
-                      for(const word of words){
-                          const normalizedWord=normalizeSuggestionText(word);
-                          if(normalizedWord.length>=4){
-                              const wordDistance=boundedEditDistance(normalizedQuery,normalizedWord,maxDistance);
-                              if(wordDistance<distance){ distance=wordDistance; }
-                              if(distance===0){ break; }
-                          }
-                      }
+                  let bestDistance=maxDistance+1;
+                  const targets=[candidate.normalized];
+                  const words=candidate.value.split(/\s+/);
+                  for(const word of words){
+                      const normalizedWord=normalizeSuggestionText(word);
+                      if(normalizedWord.length>=2){ targets.push(normalizedWord); }
                   }
-                  if(distance<=maxDistance){
-                      ranked.push({value:candidate.value,distance,lengthGap:Math.abs(candidate.normalized.length-normalizedQuery.length)});
+
+                  for(const target of targets){
+                      const minLength=Math.max(1,queryLength-maxDistance);
+                      const maxLength=Math.min(target.length,queryLength+maxDistance);
+                      for(let length=minLength;length<=maxLength;length++){
+                          const prefix=target.slice(0,length);
+                          const distance=boundedEditDistance(
+                              normalizedQuery,
+                              prefix,
+                              maxDistance
+                          );
+                          if(distance<bestDistance){ bestDistance=distance; }
+                          if(bestDistance===0){ break; }
+                      }
+                      if(bestDistance===0){ break; }
+                  }
+
+                  if(bestDistance<=maxDistance){
+                      ranked.push({
+                          value:candidate.value,
+                          distance:bestDistance,
+                          lengthGap:Math.abs(candidate.normalized.length-queryLength)
+                      });
                   }
               }
 
               if(!ranked.length){ hide(); return; }
-              ranked.sort((a,b)=>a.distance-b.distance || a.lengthGap-b.lengthGap || a.value.localeCompare(b.value));
-              const suggestions=ranked.slice(0,5);
+              ranked.sort((a,b)=>
+                  a.distance-b.distance ||
+                  a.lengthGap-b.lengthGap ||
+                  a.value.localeCompare(b.value)
+              );
+
               const fragment=document.createDocumentFragment();
               const heading=document.createElement("span");
               heading.textContent="Did you mean:";
               fragment.appendChild(heading);
 
-              for(const suggestion of suggestions){
+              for(const suggestion of ranked.slice(0,5)){
                   const button=document.createElement("button");
                   button.type="button";
                   button.dataset.suggestion=suggestion.value;
