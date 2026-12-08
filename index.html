@@ -3432,6 +3432,13 @@
               </label>
           </div>
 
+          <div id="vitaminsSearchBar" class="eye-search-bar" hidden>
+              <label class="formulary-search-field">
+                  <span>Brand Name</span>
+                  <input id="vitaminsSearchInput" type="search" placeholder="Search by brand name" autocomplete="off">
+              </label>
+          </div>
+
           <div
               id="tableArea"
               class="table-view"
@@ -3789,6 +3796,7 @@
           const medicineAlternativeFilters = new Map();
 
           let eyeSearchValue = "";
+          let vitaminsSearchValue = "";
 
           const contactsOriginalRowIndexes = new WeakMap();
 
@@ -3865,6 +3873,12 @@
           const eyeSearchInput =
               document.getElementById("eyeSearchInput");
 
+          const vitaminsSearchBar =
+              document.getElementById("vitaminsSearchBar");
+
+          const vitaminsSearchInput =
+              document.getElementById("vitaminsSearchInput");
+
           const recordNumber =
               document.getElementById("recordNumber");
 
@@ -3888,9 +3902,13 @@
               document.getElementById("checkAlternativeButton").hidden =
                   !tab || tab.id !== "apg" || !selectedMedicineRow || selectedMedicineRow.tabId !== tab.id;
               eyeSearchBar.hidden = !tab || tab.id !== "eye";
+              vitaminsSearchBar.hidden = !tab || tab.id !== "vitamins";
 
               if(tab && tab.id === "eye"){
                   eyeSearchInput.value = eyeSearchValue;
+              }
+              if(tab && tab.id === "vitamins"){
+                  vitaminsSearchInput.value = vitaminsSearchValue;
               }
 
               if(!supported){
@@ -3969,6 +3987,13 @@
           eyeSearchInput.addEventListener("input",() => {
               eyeSearchValue = eyeSearchInput.value;
               if(currentTab && currentTab.id === "eye" && currentTab.rows){
+                  renderTable(currentTab,++renderVersion);
+              }
+          });
+
+          vitaminsSearchInput.addEventListener("input",() => {
+              vitaminsSearchValue = vitaminsSearchInput.value;
+              if(currentTab && currentTab.id === "vitamins" && currentTab.rows){
                   renderTable(currentTab,++renderVersion);
               }
           });
@@ -5359,6 +5384,22 @@
                   );
           }
 
+          function matchesVitaminsBrandSearch(row,tab,columns){
+              const query = String(vitaminsSearchValue || "").trim().toLowerCase();
+              if(!query || tab.id !== "vitamins"){
+                  return true;
+              }
+
+              const brandColumn = columns.find(column => {
+                  const normalized = normalizeColumnName(column);
+                  return ["proactivename","brandname","tradename","itemname","productname","medicinename"]
+                      .some(candidate => normalized === candidate || normalized.startsWith(candidate));
+              });
+
+              return !!brandColumn && getFormularyCellValue(row,brandColumn,columns)
+                  .toLowerCase().includes(query);
+          }
+
           function getVisibleRows(rows){
 
               if(currentTab && medicineAlternativeFilters.has(currentTab.id)){
@@ -5377,6 +5418,10 @@
                   currentTab.id === "eye" &&
                   String(eyeSearchValue || "").trim() !== "";
 
+              const hasVitaminsSearch =
+                  currentTab.id === "vitamins" &&
+                  String(vitaminsSearchValue || "").trim() !== "";
+
               const searchColumns = hasFormularySearch
                   ? getFormularySearchColumns(currentTab,currentTab.rows || rows)
                   : null;
@@ -5387,7 +5432,8 @@
               if(
                   (!state || state.size === 0) &&
                   !hasFormularySearch &&
-                  !hasEyeSearch
+                  !hasEyeSearch &&
+                  !hasVitaminsSearch
               ){
                   return applyMedicineAlternativeFilter(rows);
               }
@@ -5459,6 +5505,15 @@
                       (
                           !hasEyeSearch ||
                           matchesEyeSearch(
+                              rows[i],
+                              currentTab,
+                              getColumns(currentTab,currentTab.rows || rows)
+                          )
+                      )
+                      &&
+                      (
+                          !hasVitaminsSearch ||
+                          matchesVitaminsBrandSearch(
                               rows[i],
                               currentTab,
                               getColumns(currentTab,currentTab.rows || rows)
@@ -12234,6 +12289,13 @@ function getRowsForDependentFilter(tab, column){
             }
         }
 
+        if(tab.id === "vitamins" && String(vitaminsSearchValue || "").trim()){
+            const vitaminColumns = getColumns(tab,tab.rows || rows);
+            if(!matchesVitaminsBrandSearch(row,tab,vitaminColumns)){
+                return false;
+            }
+        }
+
         // Also respect the APG / HAAD formulary search fields.
         if(tab.id === "apg" || tab.id === "haad"){
             const searches = formularySearchValues[tab.id];
@@ -13204,6 +13266,11 @@ if(terms.length === 0){
                       if(currentTab.id === "eye"){
                           eyeSearchValue = "";
                           eyeSearchInput.value = "";
+                      }
+
+                      if(currentTab.id === "vitamins"){
+                          vitaminsSearchValue = "";
+                          vitaminsSearchInput.value = "";
                       }
 
 
