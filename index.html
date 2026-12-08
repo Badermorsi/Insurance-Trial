@@ -3434,8 +3434,8 @@
 
           <div id="vitaminsSearchBar" class="eye-search-bar" hidden>
               <label class="formulary-search-field">
-                  <span>Brand Name</span>
-                  <input id="vitaminsSearchInput" type="search" placeholder="Search by brand name" autocomplete="off">
+                  <span>Brand Name or HAAD Code</span>
+                  <input id="vitaminsSearchInput" type="search" placeholder="Search brand name or HAAD code" autocomplete="off">
               </label>
           </div>
 
@@ -5395,9 +5395,17 @@
                   return ["proactivename","brandname","tradename","itemname","productname","medicinename"]
                       .some(candidate => normalized === candidate || normalized.startsWith(candidate));
               });
+              const haadCodeColumn = columns.find(column =>
+                  normalizeColumnName(column) === "haadcode"
+              );
 
-              return !!brandColumn && getFormularyCellValue(row,brandColumn,columns)
-                  .toLowerCase().includes(query);
+              return [brandColumn,haadCodeColumn]
+                  .filter(Boolean)
+                  .some(column =>
+                      getFormularyCellValue(row,column,columns)
+                          .toLowerCase()
+                          .includes(query)
+                  );
           }
 
           function getVisibleRows(rows){
