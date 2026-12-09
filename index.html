@@ -1213,15 +1213,6 @@
                   transform .08s ease;
           }
 
-          #tabs .tab[data-id="apg"]{
-              grid-column:span 2;
-              text-overflow:clip;
-          }
-
-          #tabs .tab[data-id="fmc"],
-          #tabs .tab[data-id="dha-shifa"]{
-              grid-column:1;
-          }
 
           .tab:hover{
               background:#edf7f9;
@@ -3246,13 +3237,39 @@
 
           }
 
-          /* Keep all 30 tabs in exactly two rows. Narrow screens scroll the tab strip. */
+          /* Keep every tab in exactly two rows. On narrower screens, scroll horizontally. */
           .tabs-section{
+              width:100%;
               overflow-x:auto;
+              overflow-y:hidden;
           }
           .tabs-grid{
+              display:grid;
               grid-template-columns:repeat(15,minmax(0,1fr)) !important;
-              min-width:1200px;
+              grid-template-rows:repeat(2,30px) !important;
+              grid-auto-flow:row !important;
+              grid-auto-rows:30px !important;
+              gap:4px;
+              width:100%;
+              min-width:1230px;
+              height:64px;
+              align-content:start;
+          }
+          #tabs .tab{
+              grid-column:auto !important;
+              grid-row:auto !important;
+              min-width:0;
+              height:30px;
+              white-space:nowrap;
+              overflow:hidden;
+              text-overflow:ellipsis;
+          }
+
+          /* Keep short flag headers on two intentional lines without splitting words. */
+          .data-table th.flag-wrap-column .header-label{
+              white-space:pre-line !important;
+              overflow-wrap:normal !important;
+              word-break:normal !important;
           }
 
           </style>
@@ -3768,15 +3785,10 @@
               },
 
               ...remainingTabs.filter(tab =>
-                  tab.id !== "refill" &&
-                  tab.id !== "vitamins" &&
-                  tab.id !== "dha-shifa"
-              ),
+                  tab.id !== "vitamins"
+              )
 
-              remainingTabs.find(tab => tab.id === "refill"),
-              remainingTabs.find(tab => tab.id === "dha-shifa")
-
-          ].filter(Boolean);
+          ];
 
           /* =========================================================
              STATE
@@ -6050,7 +6062,7 @@
 
                   // Keep compact flag columns narrow and give Proactive Name room.
                   if(lower === "isrefill" || lower === "isdrpdf"){
-                      widths.push(66);
+                      widths.push(76);
                       continue;
                   }
 
@@ -6891,6 +6903,11 @@
                       th.classList.add("nowrap-code-column");
                   }
 
+                  const normalizedFlagColumn = normalizeColumnName(column);
+                  if(normalizedFlagColumn === "isrefill" || normalizedFlagColumn === "isdrpdf"){
+                      th.classList.add("flag-wrap-column");
+                  }
+
                   if(
                       tab.id === "inayah" &&
                       normalizeColumnName(column).includes("apg") &&
@@ -6953,6 +6970,14 @@
                       normalizeColumnName(column);
 
                   let displayColumn = column;
+
+                  if(normalizedColumn === "isrefill"){
+                      displayColumn = "IS\nREFILL";
+                      label.style.whiteSpace = "pre-line";
+                  } else if(normalizedColumn === "isdrpdf"){
+                      displayColumn = "IS\nDRPDF";
+                      label.style.whiteSpace = "pre-line";
+                  }
 
                   if(
                       tab.id === "vitamins" &&
