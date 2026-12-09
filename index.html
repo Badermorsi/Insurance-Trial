@@ -3246,6 +3246,15 @@
 
           }
 
+          /* Keep all 30 tabs in exactly two rows. Narrow screens scroll the tab strip. */
+          .tabs-section{
+              overflow-x:auto;
+          }
+          .tabs-grid{
+              grid-template-columns:repeat(15,minmax(0,1fr)) !important;
+              min-width:1200px;
+          }
+
           </style>
 
           </head>
@@ -3760,10 +3769,12 @@
 
               ...remainingTabs.filter(tab =>
                   tab.id !== "refill" &&
-                  tab.id !== "vitamins"
+                  tab.id !== "vitamins" &&
+                  tab.id !== "dha-shifa"
               ),
 
-              remainingTabs.find(tab => tab.id === "refill")
+              remainingTabs.find(tab => tab.id === "refill"),
+              remainingTabs.find(tab => tab.id === "dha-shifa")
 
           ].filter(Boolean);
 
@@ -6036,6 +6047,17 @@
 
                   const lower =
                       normalizeColumnName(column);
+
+                  // Keep compact flag columns narrow and give Proactive Name room.
+                  if(lower === "isrefill" || lower === "isdrpdf"){
+                      widths.push(66);
+                      continue;
+                  }
+
+                  if(lower.includes("proactive") && lower.includes("name")){
+                      widths.push(320);
+                      continue;
+                  }
 
                   if(tab.id === "ddf" && lower === "drugtier"){
                       widths.push(92);
