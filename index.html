@@ -4064,6 +4064,51 @@
           }
 
 
+          // Format Excel serial dates only for the optional APG
+          // "UPP Expiry Date" column. Other values remain unchanged.
+          function formatApgUppExpiryDate(value){
+
+              if(
+                  value === null ||
+                  value === undefined ||
+                  value === ""
+              ){
+                  return "";
+              }
+
+              const text = String(value).trim();
+              if(text === ""){
+                  return "";
+              }
+
+              // Excel's 1900 date system uses 1899-12-30 as its base.
+              // Accept numeric values / numeric strings only.
+              const serial = Number(text);
+              if(
+                  !Number.isFinite(serial) ||
+                  serial < 1 ||
+                  serial > 2958465
+              ){
+                  return String(value);
+              }
+
+              const date = new Date(
+                  Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000
+              );
+
+              if(Number.isNaN(date.getTime())){
+                  return String(value);
+              }
+
+              return [
+                  String(date.getUTCDate()).padStart(2,"0"),
+                  String(date.getUTCMonth() + 1).padStart(2,"0"),
+                  date.getUTCFullYear()
+              ].join("/");
+
+          }
+
+
           /* =========================================================
              ROBUST HEADER NORMALIZATION
           ========================================================= */
@@ -7087,12 +7132,18 @@
                   columns.forEach(column => {
                       const td = document.createElement("td");
                       const sourceIndex = sourceColumns.indexOf(column);
-                      const value = valueString(
+                      const rawValue =
                           Array.isArray(row)
                               ? row[sourceIndex]
-                              : row?.[column]
-                      );
-                      td.textContent = value;
+                              : row?.[column];
+
+                      const value = valueString(rawValue);
+
+                      td.textContent =
+                          tab.id === "apg" &&
+                          normalizeColumnName(column) === "uppexpirydate"
+                              ? formatApgUppExpiryDate(rawValue)
+                              : value;
 
                       const colorClass = yesNoClass(tab,column,value);
                       if(colorClass){
@@ -7790,24 +7841,28 @@
                               td.classList.add("alternative-different-form-cell");
                           }
 
-                          const value =
-                              valueString(
-                                  merge && tab.id === "contacts"
-                                      ? (
-                                          Array.isArray(currentTab.rows?.[merge.start])
-                                              ? currentTab.rows[merge.start][c]
-                                              : currentTab.rows?.[merge.start]?.[column]
-                                      )
-                                      : (
-                                          Array.isArray(row)
-                                              ? row[c]
-                                              : row[column]
-                                      )
-                              );
+                          // Keep the original cell value so APG's optional
+                          // UPP Expiry Date column can be formatted before display.
+                          const rawValue =
+                              merge && tab.id === "contacts"
+                                  ? (
+                                      Array.isArray(currentTab.rows?.[merge.start])
+                                          ? currentTab.rows[merge.start][c]
+                                          : currentTab.rows?.[merge.start]?.[column]
+                                  )
+                                  : (
+                                      Array.isArray(row)
+                                          ? row[c]
+                                          : row[column]
+                                  );
 
+                          const value = valueString(rawValue);
 
                           td.textContent =
-                              value;
+                              tab.id === "apg" &&
+                              normalizeColumnName(column) === "uppexpirydate"
+                                  ? formatApgUppExpiryDate(rawValue)
+                                  : value;
 
                           if(
                               tab.id === "contacts" &&
