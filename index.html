@@ -13,7 +13,7 @@
               box-sizing:border-box;
           }
 
-          html,Thiqa and Basic coverage 10-12-2026.json
+          html,
           body{
               width:100%;
               height:100%;
@@ -1213,6 +1213,14 @@
                   transform .08s ease;
           }
 
+          #tabs .tab[data-id="apg"]{
+              grid-column:span 2;
+              text-overflow:clip;
+          }
+
+          #tabs .tab[data-id="fmc"]{
+              grid-column:1;
+          }
 
           .tab:hover{
               background:#edf7f9;
@@ -3237,41 +3245,6 @@
 
           }
 
-          /* Keep every tab in exactly two rows. On narrower screens, scroll horizontally. */
-          .tabs-section{
-              width:100%;
-              overflow-x:auto;
-              overflow-y:hidden;
-          }
-          .tabs-grid{
-              display:grid;
-              grid-template-columns:repeat(15,minmax(0,1fr)) !important;
-              grid-template-rows:repeat(2,30px) !important;
-              grid-auto-flow:row !important;
-              grid-auto-rows:30px !important;
-              gap:4px;
-              width:100%;
-              min-width:1230px;
-              height:64px;
-              align-content:start;
-          }
-          #tabs .tab{
-              grid-column:auto !important;
-              grid-row:auto !important;
-              min-width:0;
-              height:30px;
-              white-space:nowrap;
-              overflow:hidden;
-              text-overflow:ellipsis;
-          }
-
-          /* Keep short flag headers on two intentional lines without splitting words. */
-          .data-table th.flag-wrap-column .header-label{
-              white-space:pre-line !important;
-              overflow-wrap:normal !important;
-              word-break:normal !important;
-          }
-
           </style>
 
           </head>
@@ -3466,13 +3439,6 @@
               </label>
           </div>
 
-          <div id="apgFormularySearchBar" class="eye-search-bar" hidden>
-              <label class="formulary-search-field">
-                  <span>Brand Name or HAAD Code</span>
-                  <input id="apgFormularySearchInput" type="search" placeholder="Search brand name or HAAD code" autocomplete="off">
-              </label>
-          </div>
-
           <div
               id="tableArea"
               class="table-view"
@@ -3591,8 +3557,8 @@
 
               {
                   id:"apg",
-                  name:"Thiqa & Basic Coverage List 10-12",
-                  files:["Thiqa and Basic coverage 10-12-2026.json"]
+                  name:"APG Formulary 02-11",
+                  files:["APG Formulary 02-11.json"]
               },
 
               {
@@ -3652,6 +3618,12 @@
               },
 
               {
+                  id:"dha-shifa",
+                  name:"DHA SHIFA",
+                  files:["DHA SHIFA.json"]
+              },
+
+              {
                   id:"dubai",
                   name:"Dubai Policy",
                   files:["Dubai Policy.json"]
@@ -3667,12 +3639,6 @@
                   id:"eye",
                   name:"EYE DROPS",
                   files:["EYE DROPS.json"]
-              },
-
-              {
-                  id:"dha-shifa",
-                  name:"DHA SHIFA",
-                  files:["DHA SHIFA.json"]
               },
 
               {
@@ -3778,17 +3744,14 @@
                   files:["Vitamins.json"]
               },
 
-              {
-                  id:"apg-formulary-10-12",
-                  name:"APG Formulary 10-12",
-                  files:["APG Formulary 10-12.json"]
-              },
-
               ...remainingTabs.filter(tab =>
+                  tab.id !== "refill" &&
                   tab.id !== "vitamins"
-              )
+              ),
 
-          ];
+              remainingTabs.find(tab => tab.id === "refill")
+
+          ].filter(Boolean);
 
           /* =========================================================
              STATE
@@ -3834,7 +3797,6 @@
 
           let eyeSearchValue = "";
           let vitaminsSearchValue = "";
-          let apgFormularySearchValue = "";
 
           const contactsOriginalRowIndexes = new WeakMap();
 
@@ -3917,12 +3879,6 @@
           const vitaminsSearchInput =
               document.getElementById("vitaminsSearchInput");
 
-          const apgFormularySearchBar =
-              document.getElementById("apgFormularySearchBar");
-
-          const apgFormularySearchInput =
-              document.getElementById("apgFormularySearchInput");
-
           const recordNumber =
               document.getElementById("recordNumber");
 
@@ -3947,16 +3903,12 @@
                   !tab || tab.id !== "apg" || !selectedMedicineRow || selectedMedicineRow.tabId !== tab.id;
               eyeSearchBar.hidden = !tab || tab.id !== "eye";
               vitaminsSearchBar.hidden = !tab || tab.id !== "vitamins";
-              apgFormularySearchBar.hidden = !tab || tab.id !== "apg-formulary-10-12";
 
               if(tab && tab.id === "eye"){
                   eyeSearchInput.value = eyeSearchValue;
               }
               if(tab && tab.id === "vitamins"){
                   vitaminsSearchInput.value = vitaminsSearchValue;
-              }
-              if(tab && tab.id === "apg-formulary-10-12"){
-                  apgFormularySearchInput.value = apgFormularySearchValue;
               }
 
               if(!supported){
@@ -4042,13 +3994,6 @@
           vitaminsSearchInput.addEventListener("input",() => {
               vitaminsSearchValue = vitaminsSearchInput.value;
               if(currentTab && currentTab.id === "vitamins" && currentTab.rows){
-                  renderTable(currentTab,++renderVersion);
-              }
-          });
-
-          apgFormularySearchInput.addEventListener("input",() => {
-              apgFormularySearchValue = apgFormularySearchInput.value;
-              if(currentTab && currentTab.id === "apg-formulary-10-12" && currentTab.rows){
                   renderTable(currentTab,++renderVersion);
               }
           });
@@ -5463,31 +5408,6 @@
                   );
           }
 
-          function matchesApgFormularySearch(row,tab,columns){
-              const query = String(apgFormularySearchValue || "").trim().toLowerCase();
-              if(!query || tab.id !== "apg-formulary-10-12"){
-                  return true;
-              }
-
-              const brandColumn = columns.find(column => {
-                  const normalized = normalizeColumnName(column);
-                  return ["proactivename","brandname","tradename","itemname","productname","medicinename"]
-                      .some(candidate => normalized === candidate || normalized.startsWith(candidate));
-              });
-              const haadCodeColumn = columns.find(column => {
-                  const normalized = normalizeColumnName(column);
-                  return normalized === "haadcode" || normalized.includes("haad") && normalized.includes("code");
-              });
-
-              return [brandColumn,haadCodeColumn]
-                  .filter(Boolean)
-                  .some(column =>
-                      getFormularyCellValue(row,column,columns)
-                          .toLowerCase()
-                          .includes(query)
-                  );
-          }
-
           function getVisibleRows(rows){
 
               if(currentTab && medicineAlternativeFilters.has(currentTab.id)){
@@ -5510,10 +5430,6 @@
                   currentTab.id === "vitamins" &&
                   String(vitaminsSearchValue || "").trim() !== "";
 
-              const hasApgFormularySearch =
-                  currentTab.id === "apg-formulary-10-12" &&
-                  String(apgFormularySearchValue || "").trim() !== "";
-
               const searchColumns = hasFormularySearch
                   ? getFormularySearchColumns(currentTab,currentTab.rows || rows)
                   : null;
@@ -5525,8 +5441,7 @@
                   (!state || state.size === 0) &&
                   !hasFormularySearch &&
                   !hasEyeSearch &&
-                  !hasVitaminsSearch &&
-                  !hasApgFormularySearch
+                  !hasVitaminsSearch
               ){
                   return applyMedicineAlternativeFilter(rows);
               }
@@ -5607,14 +5522,6 @@
                       (
                           !hasVitaminsSearch ||
                           matchesVitaminsBrandSearch(
-                              rows[i],
-                              currentTab,
-                              getColumns(currentTab,currentTab.rows || rows)
-                          )
-                      ) &&
-                      (
-                          !hasApgFormularySearch ||
-                          matchesApgFormularySearch(
                               rows[i],
                               currentTab,
                               getColumns(currentTab,currentTab.rows || rows)
@@ -5912,10 +5819,6 @@
                       lower.includes("code")
                   )
             ) || (
-                tab.id === "apg-formulary-10-12" &&
-                lower.includes("haad") &&
-                lower.includes("code")
-            ) || (
                 tab.id === "eye" &&
                 (
                     lower.includes("haad") &&
@@ -6059,17 +5962,6 @@
 
                   const lower =
                       normalizeColumnName(column);
-
-                  // Keep compact flag columns narrow and give Proactive Name room.
-                  if(lower === "isrefill" || lower === "isdrpdf"){
-                      widths.push(76);
-                      continue;
-                  }
-
-                  if(lower.includes("proactive") && lower.includes("name")){
-                      widths.push(320);
-                      continue;
-                  }
 
                   if(tab.id === "ddf" && lower === "drugtier"){
                       widths.push(92);
@@ -6903,11 +6795,6 @@
                       th.classList.add("nowrap-code-column");
                   }
 
-                  const normalizedFlagColumn = normalizeColumnName(column);
-                  if(normalizedFlagColumn === "isrefill" || normalizedFlagColumn === "isdrpdf"){
-                      th.classList.add("flag-wrap-column");
-                  }
-
                   if(
                       tab.id === "inayah" &&
                       normalizeColumnName(column).includes("apg") &&
@@ -6970,14 +6857,6 @@
                       normalizeColumnName(column);
 
                   let displayColumn = column;
-
-                  if(normalizedColumn === "isrefill"){
-                      displayColumn = "IS\nREFILL";
-                      label.style.whiteSpace = "pre-line";
-                  } else if(normalizedColumn === "isdrpdf"){
-                      displayColumn = "IS\nDRPDF";
-                      label.style.whiteSpace = "pre-line";
-                  }
 
                   if(
                       tab.id === "vitamins" &&
@@ -12425,13 +12304,6 @@ function getRowsForDependentFilter(tab, column){
             }
         }
 
-        if(tab.id === "apg-formulary-10-12" && String(apgFormularySearchValue || "").trim()){
-            const formularyColumns = getColumns(tab,tab.rows || rows);
-            if(!matchesApgFormularySearch(row,tab,formularyColumns)){
-                return false;
-            }
-        }
-
         // Also respect the APG / HAAD formulary search fields.
         if(tab.id === "apg" || tab.id === "haad"){
             const searches = formularySearchValues[tab.id];
@@ -13407,11 +13279,6 @@ if(terms.length === 0){
                       if(currentTab.id === "vitamins"){
                           vitaminsSearchValue = "";
                           vitaminsSearchInput.value = "";
-                      }
-
-                      if(currentTab.id === "apg-formulary-10-12"){
-                          apgFormularySearchValue = "";
-                          apgFormularySearchInput.value = "";
                       }
 
 
