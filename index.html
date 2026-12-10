@@ -3404,7 +3404,7 @@
               hidden
           >
               <button id="checkAlternativeButton" class="alternative-check-button" type="button" hidden>Check for Alternative</button>
-              <div class="formulary-search-hint">Use % to match both terms, e.g. para%phenyl.</div>
+              <div class="formulary-search-hint">Use % or comma (,) for AND, e.g. para%phenyl or para,phenyl.</div>
               <label class="formulary-search-field">
                   <span data-formulary-search-label="brand">Brand Name</span>
                   <input type="search" data-formulary-search="brand" placeholder="Search by brand name" autocomplete="off">
@@ -3478,7 +3478,7 @@
                   </div>
 
                   <div class="filter-subtitle">
-                      Search then Apply to keep matches; use % for AND
+                      Search then Apply to keep matches; use % or comma for AND
                   </div>
 
               </div>
@@ -3491,7 +3491,7 @@
                       class="filter-search"
                       type="text"
                       autocomplete="off"
-                      placeholder="Search values; % = AND"
+                      placeholder="Search values; % or , = AND"
                   >
 
               </div>
@@ -5371,7 +5371,7 @@
                   const terms = String(searches[key] || "")
                       .trim()
                       .toLowerCase()
-                      .split("%")
+                      .split(/[%,]/)
                       .map(term => term.trim())
                       .filter(Boolean);
 
@@ -12380,7 +12380,7 @@ function getRowsForDependentFilter(tab, column){
 
                 const terms = searchText
                     .toLowerCase()
-                    .split("%")
+                    .split(/[%,]/)
                     .map(term => term.trim())
                     .filter(Boolean);
 
@@ -12809,7 +12809,7 @@ function getRowsForDependentFilter(tab, column){
               return filterSearch.value
                   .trim()
                   .toLowerCase()
-                  .split("%")
+                  .split(/[%,]/)
                   .map(term => term.trim())
                   .filter(Boolean);
           }
