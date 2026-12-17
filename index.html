@@ -3284,6 +3284,63 @@
   overflow:hidden !important;
   text-overflow:ellipsis !important;
 }
+
+/* Final tab layout: exactly 11 visible columns across 2 rows. */
+#tabs.tabs-grid{
+  display:grid !important;
+  grid-template-columns:repeat(11,minmax(0,1fr)) !important;
+  grid-template-rows:repeat(2,36px) !important;
+  grid-auto-flow:row !important;
+  grid-auto-rows:36px !important;
+  gap:5px !important;
+  height:77px !important;
+  max-height:77px !important;
+  overflow:visible !important;
+  align-content:start !important;
+}
+#tabs > .tab{
+  box-sizing:border-box !important;
+  grid-column:auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  height:36px !important;
+  min-height:36px !important;
+  margin:0 !important;
+  padding:0 5px !important;
+  font-size:clamp(10px,0.78vw,13px) !important;
+  line-height:1.1 !important;
+  font-weight:700 !important;
+  letter-spacing:0 !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+}
+/* Highlight APG Formulary as the primary tab. */
+#tabs > .tab[data-id="apg"]{
+  background:linear-gradient(135deg,#145b50,#218875) !important;
+  color:#fff !important;
+  border:1px solid #0f5147 !important;
+  box-shadow:0 2px 7px rgba(20,91,80,.24) !important;
+  font-weight:800 !important;
+}
+#tabs > .tab[data-id="apg"]:hover,
+#tabs > .tab[data-id="apg"].active{
+  background:linear-gradient(135deg,#0e493f,#176e60) !important;
+  color:#fff !important;
+}
+@media(max-width:1500px){
+  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
+}
+@media(max-width:1200px){
+  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
+}
+@media(max-width:1000px){
+  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
+  #tabs > .tab{font-size:10px !important;padding:0 2px !important;}
+}
 </style>
 
           </head>
@@ -3607,17 +3664,20 @@
           // DOSE_CALCULATOR_SOURCE_END
 
           const tabsConfig = [
-              {id:"apg",name:"APG Formulary 10-12",files:["APG Formulary 10-12.json"]},
-              {id:"haad",name:"HAAD List 10-12",files:["HAAD_LIST_1.json","HAAD_LIST_2.json"]},
-              {id:"vitamins",name:"Vitamins",files:["Vitamins.json"]},
-              {id:"dose",name:"DOSE Calculator",files:["DOSE Calculator.json"]},
-              {id:"dubai",name:"Dubai Policy",files:["Dubai Policy.json"]},
-              {id:"coverage",name:"Ins. Coverage",files:["Ins. Coverage.json"]},
-              {id:"cdc",name:"CDC DD",files:["CDC DD.json"]},
+              // ROW 1 — priority tabs
+              {id:"apg",name:"APG FORMULARY",files:["APG Formulary 10-12.json"]},
+              {id:"haad",name:"HAAD",files:["HAAD_LIST_1.json","HAAD_LIST_2.json"]},
+              {id:"vitamins",name:"VITAMINS",files:["Vitamins.json"]},
+              {id:"cdc",name:"CDC",files:["CDC DD.json"]},
               {id:"ppi",name:"PPI",files:["PPI.json"]},
-              {id:"refill",name:"Refill date",files:["Refill date.json"]},
+              {id:"denial",name:"DENIAL CODE",files:["DENIAL CODE.json"]},
+              {id:"coverage",name:"Ins. Coverage",files:["Ins. Coverage.json"]},
+              {id:"refill",name:"REFILL DATE",files:["Refill date.json"]},
               {id:"rx",name:"Rx Validity",files:[]},
-              {id:"eye",name:"EYE DROPS",files:["EYE DROPS.json"]},
+              {id:"dose",name:"Dose Calculator",files:["DOSE Calculator.json"]},
+              {id:"eye",name:"Eye drop",files:["EYE DROPS.json"]},
+
+              // ROW 2 — remaining tabs; Contacts is deliberately last
               {id:"adnic",name:"ADNIC List",files:["ADNIC List.json"]},
               {id:"inayah",name:"INAYAH 20-07",files:["INAYAH 20-07.json"]},
               {id:"fmc",name:"FMC list",files:["FMC list.json"]},
@@ -3625,10 +3685,10 @@
               {id:"nas-dha",name:"NAS DHA",files:["NAS_DHA.json"]},
               {id:"oman",name:"OMAN LIST",files:["OMAN LIST.json"]},
               {id:"aafiya",name:"Aafiya 22-07",files:["Aafiya 22-07.json"]},
-              {id:"apg-hcpcs",name:"APG HCPCs Cap",files:["APG HCPCs Cap.json"]},
-              {id:"contacts",name:"Contacts",files:["Contacts.json"]},
-              {id:"denial",name:"DENIAL CODE",files:["DENIAL CODE.json"]},
-              {id:"search",name:"Search 🔍",files:[]}
+              {id:"dubai",name:"Dubai Policy",files:["Dubai Policy.json"]},
+              {id:"apg-hcpcs",name:"APG HCPC",files:["APG HCPCs Cap.json"]},
+              {id:"search",name:"Search",files:[]},
+              {id:"contacts",name:"Contacts",files:["Contacts.json"]}
           ];
 
           /* =========================================================
