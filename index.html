@@ -3247,35 +3247,43 @@
 
           
 
-/* FORCE TAB NAVIGATION INTO EXACTLY TWO ROWS AT ALL VIEWPORT WIDTHS */
-.tabs-grid{
+/* EXACT TWO-ROW TAB LAYOUT — every remaining tab stays visible */
+.tabs-section{
+  flex:0 0 auto !important;
+  overflow:visible !important;
+}
+#tabs.tabs-grid{
   display:grid !important;
+  width:100% !important;
   grid-template-columns:repeat(11,minmax(0,1fr)) !important;
   grid-template-rows:repeat(2,30px) !important;
   grid-auto-flow:row !important;
   grid-auto-rows:30px !important;
   gap:4px !important;
-  max-height:64px !important;
-  overflow:hidden !important;
+  height:64px !important;
+  max-height:none !important;
+  overflow:visible !important;
   align-content:start !important;
 }
-.tabs-grid > .tab{
+/* Do not let special tabs consume extra grid cells or jump to another row. */
+#tabs > .tab[data-id="apg"],
+#tabs > .tab[data-id="fmc"]{
+  grid-column:auto !important;
+}
+#tabs > .tab{
+  box-sizing:border-box !important;
   min-width:0 !important;
   width:100% !important;
   height:30px !important;
   min-height:0 !important;
-  padding:0 3px !important;
-  font-size:clamp(7px,0.62vw,10px) !important;
+  margin:0 !important;
+  padding:0 2px !important;
+  font-size:clamp(6px,0.62vw,10px) !important;
   line-height:1 !important;
   white-space:nowrap !important;
   overflow:hidden !important;
   text-overflow:ellipsis !important;
 }
-@media(max-width:800px){
-  .tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
-  .tabs-grid > .tab{font-size:7px !important;padding:0 1px !important;}
-}
-
 </style>
 
           </head>
