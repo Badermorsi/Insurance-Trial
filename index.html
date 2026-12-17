@@ -3247,7 +3247,7 @@
 
           
 
-/* EXACT TWO-ROW TAB LAYOUT — every remaining tab stays visible */
+/* Clean tab layout: two rows, consistent original tab typography. */
 .tabs-section{
   flex:0 0 auto !important;
   overflow:visible !important;
@@ -3261,85 +3261,41 @@
   grid-auto-rows:30px !important;
   gap:4px !important;
   height:64px !important;
-  max-height:none !important;
+  max-height:64px !important;
   overflow:visible !important;
   align-content:start !important;
 }
-/* Do not let special tabs consume extra grid cells or jump to another row. */
-#tabs > .tab[data-id="apg"],
-#tabs > .tab[data-id="fmc"]{
-  grid-column:auto !important;
-}
 #tabs > .tab{
   box-sizing:border-box !important;
-  min-width:0 !important;
+  grid-column:auto !important;
   width:100% !important;
+  min-width:0 !important;
   height:30px !important;
-  min-height:0 !important;
+  min-height:30px !important;
   margin:0 !important;
-  padding:0 2px !important;
-  font-size:clamp(6px,0.62vw,10px) !important;
-  line-height:1 !important;
+  padding:0 6px !important;
+  font-family:inherit !important;
+  font-size:10.5px !important;
+  font-weight:650 !important;
+  letter-spacing:-.05px !important;
+  line-height:normal !important;
   white-space:nowrap !important;
   overflow:hidden !important;
   text-overflow:ellipsis !important;
+  display:block !important;
 }
-
-/* Final tab layout: exactly 11 visible columns across 2 rows. */
-#tabs.tabs-grid{
-  display:grid !important;
-  grid-template-columns:repeat(11,minmax(0,1fr)) !important;
-  grid-template-rows:repeat(2,36px) !important;
-  grid-auto-flow:row !important;
-  grid-auto-rows:36px !important;
-  gap:5px !important;
-  height:77px !important;
-  max-height:77px !important;
-  overflow:visible !important;
-  align-content:start !important;
-}
-#tabs > .tab{
-  box-sizing:border-box !important;
-  grid-column:auto !important;
-  width:100% !important;
-  min-width:0 !important;
-  height:36px !important;
-  min-height:36px !important;
-  margin:0 !important;
-  padding:0 5px !important;
-  font-size:clamp(10px,0.78vw,13px) !important;
-  line-height:1.1 !important;
-  font-weight:500 !important;
-  letter-spacing:0 !important;
-  white-space:nowrap !important;
-  overflow:visible !important;
-  text-overflow:clip !important;
-  display:flex !important;
-  align-items:center !important;
-  justify-content:center !important;
-}
-/* Highlight APG Formulary as the primary tab. */
+/* APG has no special highlight; only the normal active-tab style applies. */
 #tabs > .tab[data-id="apg"]{
-  background:linear-gradient(135deg,#145b50,#218875) !important;
-  color:#fff !important;
-  border:1px solid #0f5147 !important;
-  box-shadow:0 2px 7px rgba(20,91,80,.24) !important;
-  font-weight:600 !important;
+  background:#ffffff !important;
+  color:#53636e !important;
+  border:1px solid #d8e0e5 !important;
+  box-shadow:none !important;
 }
-#tabs > .tab[data-id="apg"]:hover,
 #tabs > .tab[data-id="apg"].active{
-  background:linear-gradient(135deg,#0e493f,#176e60) !important;
-  color:#fff !important;
-}
-@media(max-width:1500px){
-  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
-}
-@media(max-width:1200px){
-  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
-}
-@media(max-width:1000px){
-  #tabs.tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
-  #tabs > .tab{font-size:10px !important;padding:0 2px !important;}
+  background:linear-gradient(135deg,#125f70,#19869a) !important;
+  color:#ffffff !important;
+  border-color:#125f70 !important;
+  box-shadow:0 3px 8px rgba(18,95,112,.22) !important;
 }
 </style>
 
