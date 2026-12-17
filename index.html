@@ -3245,7 +3245,38 @@
 
           }
 
-          </style>
+          
+
+/* FORCE TAB NAVIGATION INTO EXACTLY TWO ROWS AT ALL VIEWPORT WIDTHS */
+.tabs-grid{
+  display:grid !important;
+  grid-template-columns:repeat(11,minmax(0,1fr)) !important;
+  grid-template-rows:repeat(2,30px) !important;
+  grid-auto-flow:row !important;
+  grid-auto-rows:30px !important;
+  gap:4px !important;
+  max-height:64px !important;
+  overflow:hidden !important;
+  align-content:start !important;
+}
+.tabs-grid > .tab{
+  min-width:0 !important;
+  width:100% !important;
+  height:30px !important;
+  min-height:0 !important;
+  padding:0 3px !important;
+  font-size:clamp(7px,0.62vw,10px) !important;
+  line-height:1 !important;
+  white-space:nowrap !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+}
+@media(max-width:800px){
+  .tabs-grid{grid-template-columns:repeat(11,minmax(0,1fr)) !important;}
+  .tabs-grid > .tab{font-size:7px !important;padding:0 1px !important;}
+}
+
+</style>
 
           </head>
 
